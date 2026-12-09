@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'LTI Tool Provider')</title>
+    <title>@yield('title', 'Francisco Guardado Learning Tools')</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; }
@@ -11,6 +11,12 @@
         .navbar a { color: #93c5fd; text-decoration: none; font-size: .9rem; }
         .navbar a:hover { color: #fff; }
         .navbar .brand { font-weight: 700; font-size: 1.1rem; color: #fff; }
+        .hero { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 1.25rem 2rem; display: flex; align-items: flex-start; gap: 1.25rem; }
+        .hero-icon { font-size: 2rem; line-height: 1; flex-shrink: 0; }
+        .hero-text h2 { font-size: 1rem; font-weight: 700; color: #1e3a5f; margin-bottom: .2rem; }
+        .hero-text p { font-size: .85rem; color: #4b5563; line-height: 1.55; max-width: 760px; }
+        .hero-pills { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+        .pill { display: inline-block; padding: .2rem .65rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #dbeafe; color: #1d4ed8; }
         .container { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
         .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.1); padding: 1.5rem; margin-bottom: 1.5rem; }
         h1 { font-size: 1.5rem; margin-bottom: 1rem; }
@@ -40,11 +46,35 @@
 </head>
 <body>
     <nav class="navbar">
-        <span class="brand">LTI 1.3 Tool Provider</span>
+        <span class="brand">Francisco Guardado Learning Tools</span>
         <a href="{{ route('lti.registrations.index') }}">Platforms</a>
         <a href="{{ route('lti.registrations.create') }}">+ Register Platform</a>
         <a href="{{ route('lti.jwks') }}" target="_blank">JWKS</a>
     </nav>
+
+    <div class="hero">
+        <div class="hero-icon">&#127979;</div>
+        <div class="hero-text">
+            <h2>LTI 1.3 Tool Provider</h2>
+            <p>
+                An external learning tool that integrates with any LMS (Canvas, Moodle, Blackboard) using the
+                IMS Global LTI 1.3 standard. When a student or instructor clicks the tool inside their course,
+                the LMS initiates an OIDC login flow, signs a JWT with its private key, and redirects here.
+                This application validates the JWT signature against the platform's published JWKS keys,
+                extracts the user identity and course context, and delivers the tool experience securely
+                without requiring a separate login.
+            </p>
+            <div class="hero-pills">
+                <span class="pill">LTI 1.3</span>
+                <span class="pill">OIDC</span>
+                <span class="pill">JWT / JWKS</span>
+                <span class="pill">RSA-2048</span>
+                <span class="pill">Canvas</span>
+                <span class="pill">Moodle</span>
+                <span class="pill">Laravel 12</span>
+            </div>
+        </div>
+    </div>
 
     <div class="container">
         @if(session('success'))
