@@ -54,6 +54,6 @@ class LtiDatabase implements IDatabase
             return null;
         }
 
-        return LtiDeployment::new()->setDeploymentId($deployment->deployment_id);
+        return LtiDeployment::new($deployment->deployment_id);
     }
 }

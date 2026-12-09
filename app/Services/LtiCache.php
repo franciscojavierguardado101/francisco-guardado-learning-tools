@@ -31,6 +31,17 @@ class LtiCache implements ICache
     {
         $cached = Cache::pull(self::NONCE_PREFIX.$nonce);
 
+        // When state is empty the launch came in without OIDC initiation (e.g.
+        // IMS RI free tier direct launch). Accept the nonce once and consume it
+        // to prevent replays.
+        if ($state === '') {
+            if ($cached !== null) {
+                return false;
+            }
+            Cache::put(self::NONCE_PREFIX.$nonce.'_used', true, self::TTL);
+            return true;
+        }
+
         return $cached !== null && $cached === $state;
     }
 
