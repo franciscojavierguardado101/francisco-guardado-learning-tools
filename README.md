@@ -1,59 +1,179 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Francisco Guardado Learning Tools
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+An LTI 1.3 Tool Provider built with Laravel 12. This application implements the full IMS Global Learning Tools Interoperability (LTI) 1.3 specification, allowing any LMS platform (Canvas, Moodle, Blackboard, D2L Brightspace) to launch into it as an external learning tool.
 
-## About Laravel
+The launch flow was verified end-to-end against the [IMS Global LTI Reference Implementation](https://lti-ri.imsglobal.org), receiving a signed JWT from the platform, validating it against the platform's published JWKS keys, and rendering the decoded user, course, and role context.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## What is LTI 1.3
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+LTI (Learning Tools Interoperability) is the IMS Global standard that allows a Learning Management System to embed and launch external tools inside a course. When a student or instructor clicks a tool link in Canvas or Moodle, the LMS does not simply navigate to a URL. It initiates an OpenID Connect (OIDC) third-party login flow, signs a JWT identity token with an RSA private key, and POSTs that token to the tool. The tool then validates the JWT signature against the LMS's published JWKS endpoint and reads the user identity, course context, and role claims from the token body.
 
-## Learning Laravel
+LTI 1.3 replaces the older OAuth 1.0-based LTI 1.1 and is the current standard required by all major LMS vendors.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Tech Stack
 
-## Laravel Sponsors
+| Layer | Technology |
+|---|---|
+| Framework | Laravel 12 (PHP 8.2) |
+| LTI 1.3 library | `packbackbooks/lti-1p3-tool` v6.4 |
+| Database | SQLite (local dev) / MySQL or PostgreSQL (production) |
+| Cache / Nonce store | Laravel Cache (file driver locally) |
+| HTTP client | Guzzle (used by `LtiServiceConnector` to fetch JWKS) |
+| Frontend | Blade + Tailwind CSS via CDN |
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+---
 
-### Premium Partners
+## Launch Flow
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```
+LMS Platform                        This Tool
+    |                                    |
+    |-- OIDC Login Request (POST) ------>|  /lti/login
+    |                                    |  Validates issuer, generates state+nonce,
+    |<-- 302 Redirect (state, nonce) ----|  redirects back to platform auth endpoint
+    |                                    |
+    |-- Signed JWT (POST) -------------->|  /lti/launch
+    |                                    |  Verifies JWT signature against platform JWKS
+    |                                    |  Validates nonce, deployment, and claims
+    |                                    |  Renders tool with user/course/role data
+```
 
-## Contributing
+The tool also exposes a `/lti/jwks` endpoint that publishes its own RSA public key so platforms can verify JWTs signed by this tool (used for Deep Linking and Assignment and Grade Services).
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## Project Structure
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```
+app/
+  Http/Controllers/Lti/
+    LtiController.php          # login, launch, and jwks endpoints
+    RegistrationController.php # admin UI for managing platform registrations
+  Models/
+    LtiRegistration.php        # one record per LMS platform (issuer + client_id)
+    LtiDeployment.php          # one record per tool deployment within a registration
+  Services/
+    LtiDatabase.php            # IDatabase implementation - looks up registrations and deployments
+    LtiCache.php               # ICache implementation - stores nonces, state, and access tokens
+    LtiCookie.php              # ICookie implementation - wraps Laravel cookie
+    LtiMessageFactory.php      # Extends MessageFactory to handle stateless OIDC launches
 
-## Security Vulnerabilities
+database/migrations/
+  create_lti_registrations_table.php   # issuer, client_id, key_set_url, auth endpoints, private key
+  create_lti_deployments_table.php     # deployment_id, foreign key to registration
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+resources/views/
+  layouts/app.blade.php        # shared layout with nav and hero
+  lti/tool.blade.php           # launch result view (user, roles, course context)
+  lti/registrations/           # admin views for platform registration management
+
+routes/web.php                 # all LTI and admin routes
+```
+
+---
+
+## Database Schema
+
+**`lti_registrations`** - one row per LMS platform registration
+
+| Column | Description |
+|---|---|
+| `issuer` | The platform's issuer URL (e.g. `https://canvas.instructure.com`) |
+| `client_id` | The client ID assigned by the platform when you register the tool |
+| `key_set_url` | The platform's JWKS URL - used to fetch public keys to verify JWTs |
+| `auth_token_url` | OAuth 2.0 token endpoint for server-to-server services |
+| `auth_login_url` | OIDC initiation endpoint on the platform |
+| `auth_server` | Optional auth server override |
+| `tool_private_key` | RSA-2048 private key (PEM) generated per registration |
+
+**`lti_deployments`** - one row per tool deployment within a registration
+
+| Column | Description |
+|---|---|
+| `lti_registration_id` | Foreign key to `lti_registrations` |
+| `deployment_id` | The deployment ID string provided by the platform |
+
+---
+
+## Key Implementation Details
+
+### LtiMessageFactory
+
+The `packbackbooks/lti-1p3-tool` v6.4 library changed the launch validation API from `LtiMessageLaunch::validate()` to `MessageFactory::create()`. This project uses a custom `LtiMessageFactory` subclass that overrides `validateNonce` to handle platforms (including the IMS RI free tier) that skip the OIDC initiation step and POST the JWT directly without a `state` parameter. In that case the nonce is accepted once and immediately consumed to prevent replay attacks.
+
+### CSRF Exemption
+
+The `/lti/login` and `/lti/launch` routes are exempted from Laravel's CSRF middleware. The platform POST originates from an external server and cannot carry a Laravel CSRF token. The JWT signature and nonce validation provide the equivalent security guarantee.
+
+### RSA Key Pair Per Registration
+
+Each platform registration stores its own RSA-2048 private key. The corresponding public key is published at `/lti/jwks` so platforms can verify messages signed by this tool. The platform's public key is never stored locally - it is fetched on demand from the platform's `key_set_url` and cached.
+
+---
+
+## Local Setup
+
+```bash
+git clone https://github.com/franciscojavierguardado101/francisco-guardado-learning-tools.git
+cd francisco-guardado-learning-tools
+
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan serve --port=8001
+```
+
+For testing against an external platform (such as the IMS RI), expose your local server with ngrok:
+
+```bash
+ngrok http --url=your-static-subdomain.ngrok-free.dev 8001
+```
+
+Then set `APP_URL` in `.env` to your ngrok URL so the OIDC redirect target is publicly reachable.
+
+---
+
+## Registering a Platform
+
+Navigate to `/admin/registrations/create`. The form requires the following values from your LMS:
+
+- **Issuer** - the platform's `iss` claim (e.g. `https://lti-ri.imsglobal.org`)
+- **Client ID** - assigned when you register the tool in the LMS
+- **Key Set URL** - the platform JWKS endpoint
+- **Auth Token URL** - OAuth 2.0 token URL
+- **Auth Login URL** - OIDC initiation URL
+
+An RSA-2048 key pair is generated automatically on save. The registration detail page shows the values you need to paste back into the LMS:
+
+| Field | Value |
+|---|---|
+| Tool Launch URL | `/lti/launch` |
+| Login Initiation URL | `/lti/login` |
+| JWKS URL | `/lti/jwks` |
+| Public Key | Shown on the registration detail page |
+
+After saving the registration, add one or more deployment IDs from the LMS under that registration.
+
+---
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/lti/login` | OIDC initiation - receives login hint from platform, redirects back |
+| `POST` | `/lti/launch` | JWT launch - validates signed token, renders tool |
+| `GET` | `/lti/jwks` | Publishes RSA public keys for all registrations |
+| `GET` | `/admin/registrations` | List all platform registrations |
+| `GET` | `/admin/registrations/create` | Registration form |
+| `GET` | `/admin/registrations/{id}` | Registration detail with LMS config values |
+
+---
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
