@@ -174,6 +174,55 @@ After saving the registration, add one or more deployment IDs from the LMS under
 
 ---
 
+## Deploying to Railway (free, permanent URL)
+
+Railway gives you a permanent `*.up.railway.app` URL with no cold starts on the free tier. No credit card required to start.
+
+### 1. Create a Railway account
+
+Go to [railway.app](https://railway.app) and sign up with your GitHub account.
+
+### 2. Create a new project
+
+In the Railway dashboard, click **New Project** > **Deploy from GitHub repo** and select this repository.
+
+### 3. Add a MySQL database
+
+Inside your project, click **New** > **Database** > **Add MySQL**. Railway provisions a MySQL instance and injects connection variables automatically.
+
+### 4. Set environment variables
+
+In your app service (not the MySQL service), go to **Variables** and add:
+
+| Variable | Value |
+|---|---|
+| `APP_KEY` | `base64:LRULYdDbe6web1cqJn3tlwaKP0asYUM3f5HtWGf3ieQ=` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_URL` | your Railway public URL (e.g. `https://your-app.up.railway.app`) |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` | `${{MySQL.MYSQLHOST}}` |
+| `DB_PORT` | `${{MySQL.MYSQLPORT}}` |
+| `DB_DATABASE` | `${{MySQL.MYSQLDATABASE}}` |
+| `DB_USERNAME` | `${{MySQL.MYSQLUSER}}` |
+| `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+| `SESSION_DRIVER` | `file` |
+| `CACHE_STORE` | `file` |
+
+The `${{MySQL.VARIABLE}}` syntax is Railway's way of referencing variables from one service inside another.
+
+### 5. Deploy
+
+Railway triggers a deploy automatically when you push to GitHub. The `nixpacks.toml` in this repo tells Railway to run `composer install`, cache the config and routes, run `php artisan migrate --force`, then start the server.
+
+Once the build is green, your public URL is live and permanent.
+
+### 6. Re-register with the LMS
+
+After deploy, go to `https://your-app.up.railway.app/admin/registrations/create` and create a new platform registration using your Railway URL as the base. Update the tool URLs in your LMS to point to the Railway domain instead of the ngrok URL.
+
+---
+
 ## License
 
 MIT
