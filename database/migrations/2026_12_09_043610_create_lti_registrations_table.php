@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('lti_registrations')) {
+            return;
+        }
+
         Schema::create('lti_registrations', function (Blueprint $table) {
             $table->id();
             $table->string('issuer')->index();

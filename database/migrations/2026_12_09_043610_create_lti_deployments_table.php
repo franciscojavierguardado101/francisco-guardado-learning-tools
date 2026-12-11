@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('lti_deployments')) {
+            return;
+        }
+
         Schema::create('lti_deployments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lti_registration_id')->constrained()->cascadeOnDelete();
